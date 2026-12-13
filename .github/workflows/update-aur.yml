@@ -10,6 +10,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: write
+
 concurrency:
   group: update-grok-bot-aur
   cancel-in-progress: false
@@ -21,12 +24,12 @@ jobs:
       image: archlinux:base-devel
 
     steps:
-      - name: Checkout workflow repo
-        uses: actions/checkout@v4
-
       - name: Install required packages
         run: |
           pacman -Sy --noconfirm --needed git openssh jq curl
+
+      - name: Checkout workflow repo
+        uses: actions/checkout@v4
 
       - name: Create non-root builder user
         run: |
@@ -68,8 +71,26 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
           BUILD_USER: builder
+          UPDATED_VERSION_FILE: /tmp/updated_version
         run: |
           chmod +x scripts/update.sh
           SCRIPT_PATH="$PWD/scripts/update.sh"
           cd /tmp/aur-repo
           "$SCRIPT_PATH"
+
+      - name: Record updated version in GitHub repo
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          if [[ ! -f /tmp/updated_version ]]; then
+            exit 0
+          fi
+          NEW_VER="$(cat /tmp/updated_version)"
+          printf '%s\n' "$NEW_VER" > VERSION
+          git config --global --add safe.directory "$PWD"
+          git config user.name "spl1ce"
+          git config user.email "spl1ceroot@gmail.com"
+          git add VERSION
+          if ! git diff --cached --quiet; then
+            git commit -m "Record AUR update to ${NEW_VER}"
+            git push origin HEAD:main
+          fi

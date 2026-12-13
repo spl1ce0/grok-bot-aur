@@ -96,4 +96,7 @@ fi
 git add PKGBUILD .SRCINFO
 git commit -m "Update to ${NEW_VER}"
 git push origin HEAD:master
+if [[ -n "${UPDATED_VERSION_FILE:-}" ]]; then
+    printf '%s-%s\n' "${NEW_VER}" "${NEW_PKGREL}" > "$UPDATED_VERSION_FILE"
+fi
 echo "Successfully pushed ${PKGNAME} ${NEW_VER}-${NEW_PKGREL} to AUR."
