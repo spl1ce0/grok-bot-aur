@@ -1,0 +1,75 @@
+name: Update grok-bot AUR package
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Check and test-build without pushing to AUR'
+        type: boolean
+        default: false
+
+concurrency:
+  group: update-grok-bot-aur
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+
+    steps:
+      - name: Checkout workflow repo
+        uses: actions/checkout@v4
+
+      - name: Install required packages
+        run: |
+          pacman -Sy --noconfirm --needed git openssh jq curl
+
+      - name: Create non-root builder user
+        run: |
+          useradd -m builder
+
+      - name: Configure SSH for AUR
+        if: ${{ inputs.dry_run != true }}
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$AUR_SSH_PRIVATE_KEY" ]]; then
+            echo "Error: AUR_SSH_PRIVATE_KEY secret is not set." >&2
+            exit 1
+          fi
+          mkdir -p /root/.ssh
+          chmod 700 /root/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > /root/.ssh/aur
+          chmod 600 /root/.ssh/aur
+          ssh-keyscan -t ed25519,rsa aur.archlinux.org >> /root/.ssh/known_hosts
+          cat <<'EOF' > /root/.ssh/config
+          Host aur.archlinux.org
+            IdentityFile /root/.ssh/aur
+            User aur
+            IdentitiesOnly yes
+          EOF
+          chmod 600 /root/.ssh/config
+
+      - name: Clone AUR repository
+        run: |
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            git clone https://aur.archlinux.org/grok-bot.git /tmp/aur-repo
+          else
+            git clone ssh://aur@aur.archlinux.org/grok-bot.git /tmp/aur-repo
+          fi
+          git -C /tmp/aur-repo config user.name "spl1ce"
+          git -C /tmp/aur-repo config user.email "spl1ceroot@gmail.com"
+
+      - name: Check upstream and update AUR package
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+          BUILD_USER: builder
+        run: |
+          chmod +x scripts/update.sh
+          SCRIPT_PATH="$PWD/scripts/update.sh"
+          cd /tmp/aur-repo
+          "$SCRIPT_PATH"
