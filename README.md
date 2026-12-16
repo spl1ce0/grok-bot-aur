@@ -4,12 +4,12 @@ Automated GitHub Actions updater for the [`grok-bot`](https://aur.archlinux.org/
 
 ## How it works
 
-Every 6 hours (or on manual dispatch), `.github/workflows/update-aur.yml`:
+Every 30 minutes (or on manual dispatch), `.github/workflows/update-aur.yml`:
 
 1. Clones `grok-bot` directly from the AUR (so the AUR remains the single source of truth).
 2. Queries the upstream update feed for the latest stable version and commit hash.
 3. If a newer version is available:
-   - Downloads the `.deb` and computes its SHA-256 checksum.
+   - Downloads the `amd64` and `arm64` `.deb` packages and computes their SHA-256 checksums.
    - Updates `PKGBUILD` and regenerates `.SRCINFO` via `makepkg --printsrcinfo`.
    - Runs `makepkg --nodeps --clean` to verify the package extracts and packages cleanly.
    - Commits and pushes the update to the AUR.
