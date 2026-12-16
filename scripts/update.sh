@@ -53,21 +53,28 @@ else
     NEW_PKGREL="1"
 fi
 
-DEB_NAME="${PKGNAME}_${NEW_VER}_amd64.deb"
-DEB_URL="https://downloads.cursor.com/grokbot/stable/${NEW_COMMIT}/linux/x64/${DEB_NAME}"
+DEB_NAME_X64="${PKGNAME}_${NEW_VER}_amd64.deb"
+DEB_URL_X64="https://downloads.cursor.com/grokbot/stable/${NEW_COMMIT}/linux/x64/${DEB_NAME_X64}"
+DEB_NAME_ARM64="${PKGNAME}_${NEW_VER}_arm64.deb"
+DEB_URL_ARM64="https://downloads.cursor.com/grokbot/stable/${NEW_COMMIT}/linux/arm64/${DEB_NAME_ARM64}"
 
-echo "Downloading ${DEB_URL}..."
-curl -fsSL --retry 3 -o "$DEB_NAME" "$DEB_URL"
+echo "Downloading ${DEB_URL_X64}..."
+curl -fsSL --retry 3 -o "$DEB_NAME_X64" "$DEB_URL_X64"
+DEB_SHA256_X64="$(sha256sum "$DEB_NAME_X64" | awk '{print $1}')"
+echo "Computed x86_64 sha256 : ${DEB_SHA256_X64}"
 
-DEB_SHA256="$(sha256sum "$DEB_NAME" | awk '{print $1}')"
-echo "Computed sha256: ${DEB_SHA256}"
+echo "Downloading ${DEB_URL_ARM64}..."
+curl -fsSL --retry 3 -o "$DEB_NAME_ARM64" "$DEB_URL_ARM64"
+DEB_SHA256_ARM64="$(sha256sum "$DEB_NAME_ARM64" | awk '{print $1}')"
+echo "Computed aarch64 sha256: ${DEB_SHA256_ARM64}"
 
 sed -i -E "s/^pkgver=.+$/pkgver=${NEW_VER}/" PKGBUILD
 sed -i -E "s/^pkgrel=.+$/pkgrel=${NEW_PKGREL}/" PKGBUILD
 sed -i -E "s/^_commit=.+$/_commit=${NEW_COMMIT}/" PKGBUILD
-sed -i -E "s/^sha256sums=\('[0-9a-f]{64}'/sha256sums=('${DEB_SHA256}'/" PKGBUILD
+sed -i -E "s/^sha256sums_x86_64=\('[0-9a-f]{64}'\)/sha256sums_x86_64=('${DEB_SHA256_X64}')/" PKGBUILD
+sed -i -E "s/^sha256sums_aarch64=\('[0-9a-f]{64}'\)/sha256sums_aarch64=('${DEB_SHA256_ARM64}')/" PKGBUILD
 
-if ! grep -q "$DEB_SHA256" PKGBUILD; then
+if ! grep -q "$DEB_SHA256_X64" PKGBUILD || ! grep -q "$DEB_SHA256_ARM64" PKGBUILD; then
     echo "Error: failed to update sha256sums in PKGBUILD" >&2
     exit 1
 fi
